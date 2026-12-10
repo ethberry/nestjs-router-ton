@@ -92,12 +92,9 @@ async function startReader(fromSeqno: number, watch: Partial<Record<ContractType
   return { module, received: module.get(Received) };
 }
 
-// Each test waits for its messages to travel over the local network: the network makes about a block a second, and a
-// test takes several hops (wallet, receiver, bounce, jetton wallets), measured at 10 to 16 seconds. The testing rule's
-// exception for tests on a real chain; every other spec keeps Vitest's default timeout.
-const CHAIN_TEST_TIMEOUT = 30000;
-
-describe("TonRouterService on the local network", { timeout: CHAIN_TEST_TIMEOUT }, function () {
+// Each test waits for its messages to travel over the local network: about a block a second, several hops a test. Its
+// own timeout is about twice the measured time (the vitest rule's exception for tests on a real chain).
+describe("TonRouterService on the local network", function () {
   let module: TestingModule | undefined;
 
   afterEach(async function () {
@@ -105,7 +102,8 @@ describe("TonRouterService on the local network", { timeout: CHAIN_TEST_TIMEOUT 
     module = undefined;
   });
 
-  it("routes the incoming messages of watched accounts by their opcode", async function () {
+  // wallet → receivers → a bounce back: measured at 10 s
+  it("routes the incoming messages of watched accounts by their opcode", { timeout: 20000 }, async function () {
     const [merchant, nobody] = await Promise.all([freshAddress(), freshAddress()]);
     const reader = await startReader(await masterchainSeqno(), {
       // user-friendly and raw forms both match
@@ -151,84 +149,94 @@ describe("TonRouterService on the local network", { timeout: CHAIN_TEST_TIMEOUT 
     expect(received.of(ContractType.NOBODY)).toEqual([]);
   });
 
-  it("reports a real jetton transfer as a notification from the receiver's jetton wallet", async function () {
-    const merchant = await freshAddress();
-    const minter = jettonMinter(wallet);
-    const reader = await startReader(await masterchainSeqno(), { MERCHANT: [merchant.toRawString()] });
-    module = reader.module;
-    const { received } = reader;
+  // deploy and mint, then wallet → jetton wallets → receiver: measured at 10 s
+  it(
+    "reports a real jetton transfer as a notification from the receiver's jetton wallet",
+    { timeout: 20000 },
+    async function () {
+      const merchant = await freshAddress();
+      const minter = jettonMinter(wallet);
+      const reader = await startReader(await masterchainSeqno(), { MERCHANT: [merchant.toRawString()] });
+      module = reader.module;
+      const { received } = reader;
 
-    // deploy the minter and mint 100 jettons to the main wallet in one message; then the wallet sends 5 of them
-    await sendFromWallet([
-      transfer(minter.address, toNano("0.2"), false, mintBody(wallet, 100_000_000n, wallet), minter.init),
-    ]);
-    await waitForActive(jettonWalletAddress(wallet, minter.address));
-    await sendFromWallet([
-      transfer(
-        jettonWalletAddress(wallet, minter.address),
-        toNano("0.2"),
-        true,
-        transferBody(
-          5_000_000n,
-          merchant,
-          wallet,
-          toNano("0.01"),
-          beginCell().storeUint(0, 32).storeStringTail("order:4").endCell(),
+      // deploy the minter and mint 100 jettons to the main wallet in one message; then the wallet sends 5 of them
+      await sendFromWallet([
+        transfer(minter.address, toNano("0.2"), false, mintBody(wallet, 100_000_000n, wallet), minter.init),
+      ]);
+      await waitForActive(jettonWalletAddress(wallet, minter.address));
+      await sendFromWallet([
+        transfer(
+          jettonWalletAddress(wallet, minter.address),
+          toNano("0.2"),
+          true,
+          transferBody(
+            5_000_000n,
+            merchant,
+            wallet,
+            toNano("0.01"),
+            beginCell().storeUint(0, 32).storeStringTail("order:4").endCell(),
+          ),
         ),
-      ),
-    ]);
+      ]);
 
-    // a spoofed notification: the same fields, sent by the main wallet instead of a jetton wallet
-    await sendFromWallet([
-      transfer(merchant, toNano("0.01"), false, transferNotification(5_000_000n, wallet, "order:4")),
-    ]);
+      // a spoofed notification: the same fields, sent by the main wallet instead of a jetton wallet
+      await sendFromWallet([
+        transfer(merchant, toNano("0.01"), false, transferNotification(5_000_000n, wallet, "order:4")),
+      ]);
 
-    await waitFor(() => received.of(ContractType.MERCHANT).length === 2);
+      await waitFor(() => received.of(ContractType.MERCHANT).length === 2);
 
-    // the merchant's jetton wallet of this master, as the app checks it
-    const merchantJettonWallet = await reader.module
-      .get(TonRouterService)
-      .getJettonWalletAddress(minter.address.toString(), merchant.toString());
-    // the spoofed one takes fewer hops and may come first
-    const notifications = received.of(ContractType.MERCHANT);
-    const real = notifications.find(n => n.args.from === merchantJettonWallet)!;
-    const spoofed = notifications.find(n => n.args.from !== merchantJettonWallet)!;
-    expect(merchantJettonWallet).toEqual(jettonWalletAddress(merchant, minter.address).toRawString());
-    expect(real.name).toEqual(TonEventType.TRANSFER_NOTIFICATION);
-    expect(real.args.from).toEqual(merchantJettonWallet);
-    expect(real.args.jettonAmount).toEqual(5_000_000n);
-    expect(real.args.sender).toEqual(wallet.toRawString());
-    expect(real.args.value).toEqual(toNano("0.01"));
-    expect(real.args.comment).toEqual("order:4");
-    // the spoofed one looks the same but for `from`: the check rejects it
-    expect(spoofed.name).toEqual(TonEventType.TRANSFER_NOTIFICATION);
-    expect(spoofed.args.comment).toEqual("order:4");
-    expect(spoofed.args.from).not.toEqual(merchantJettonWallet);
-  });
+      // the merchant's jetton wallet of this master, as the app checks it
+      const merchantJettonWallet = await reader.module
+        .get(TonRouterService)
+        .getJettonWalletAddress(minter.address.toString(), merchant.toString());
+      // the spoofed one takes fewer hops and may come first
+      const notifications = received.of(ContractType.MERCHANT);
+      const real = notifications.find(n => n.args.from === merchantJettonWallet)!;
+      const spoofed = notifications.find(n => n.args.from !== merchantJettonWallet)!;
+      expect(merchantJettonWallet).toEqual(jettonWalletAddress(merchant, minter.address).toRawString());
+      expect(real.name).toEqual(TonEventType.TRANSFER_NOTIFICATION);
+      expect(real.args.from).toEqual(merchantJettonWallet);
+      expect(real.args.jettonAmount).toEqual(5_000_000n);
+      expect(real.args.sender).toEqual(wallet.toRawString());
+      expect(real.args.value).toEqual(toNano("0.01"));
+      expect(real.args.comment).toEqual("order:4");
+      // the spoofed one looks the same but for `from`: the check rejects it
+      expect(spoofed.name).toEqual(TonEventType.TRANSFER_NOTIFICATION);
+      expect(spoofed.args.comment).toEqual("order:4");
+      expect(spoofed.args.from).not.toEqual(merchantJettonWallet);
+    },
+  );
 
-  it("resumes after a restart from the saved cursor: nothing lost, nothing read twice", async function () {
-    const merchant = await freshAddress();
-    const first = await startReader(await masterchainSeqno(), { MERCHANT: [merchant.toRawString()] });
-    module = first.module;
+  // two transfers and two readers, each waiting for its blocks: measured at 16 s
+  it(
+    "resumes after a restart from the saved cursor: nothing lost, nothing read twice",
+    { timeout: 30000 },
+    async function () {
+      const merchant = await freshAddress();
+      const first = await startReader(await masterchainSeqno(), { MERCHANT: [merchant.toRawString()] });
+      module = first.module;
 
-    await sendFromWallet([transfer(merchant, toNano("0.1"), false, "before")]);
-    await waitFor(() => first.received.of(ContractType.MERCHANT).length === 1);
-    // the cursor the app would save: the block event that follows the range with the transfer
-    const beforeRange = first.received.lastSeqno;
-    await waitFor(() => first.received.lastSeqno > beforeRange);
-    const saved = first.received.lastSeqno;
-    await first.module.close();
-    module = undefined;
+      await sendFromWallet([transfer(merchant, toNano("0.1"), false, "before")]);
+      await waitFor(() => first.received.of(ContractType.MERCHANT).length === 1);
+      // the cursor the app would save: the block event that follows the range with the transfer
+      const beforeRange = first.received.lastSeqno;
+      await waitFor(() => first.received.lastSeqno > beforeRange);
+      const saved = first.received.lastSeqno;
+      await first.module.close();
+      module = undefined;
 
-    // sent while the reader is down
-    await sendFromWallet([transfer(merchant, toNano("0.1"), false, "while down")]);
+      // sent while the reader is down
+      await sendFromWallet([transfer(merchant, toNano("0.1"), false, "while down")]);
 
-    const second = await startReader(saved + 1, { MERCHANT: [merchant.toRawString()] });
-    module = second.module;
-    await waitFor(
-      () => second.received.of(ContractType.MERCHANT).length === 1 && second.received.lastSeqno >= saved + 1,
-    );
+      const second = await startReader(saved + 1, { MERCHANT: [merchant.toRawString()] });
+      module = second.module;
+      await waitFor(
+        () => second.received.of(ContractType.MERCHANT).length === 1 && second.received.lastSeqno >= saved + 1,
+      );
 
-    expect(second.received.of(ContractType.MERCHANT).map(e => e.args.comment)).toEqual(["while down"]);
-  });
+      expect(second.received.of(ContractType.MERCHANT).map(e => e.args.comment)).toEqual(["while down"]);
+    },
+  );
 });
