@@ -22,7 +22,7 @@ Level 1: no dependencies on other `@ethberry/*` runtime packages.
 - The tests send from MyLocalTon's `main-wallet` (wallet v3, id 42, masterchain); its key is read from the node container (`docker exec`, `TON_CONTAINER`). Recreated volumes are a new network with a new wallet.
 - The network is created with TVM version 12 (`VERSION_CAPABILITIES`, MyLocalTon's default is 11): the test jetton (Jetton 2.0 compiled by Tolk) uses TVM 12 instructions and fails with exit code 6 on 11. The setting acts only at genesis, on empty volumes.
 - The C++ TON Center images (v2 and the v3 indexer) die with SIGILL on Apple silicon; `ton-api` is the Python `ton-http-api`.
-- The chain test waits for real blocks: `testTimeout` in `vitest.config.ts` is raised for it (the testing rule's exception for chain tests).
+- The tests of `ton-router.service.spec.ts` wait for messages on the local network (about a block a second, several hops a test): only that describe has a longer timeout (the testing rule's exception for chain tests); every other spec runs on Vitest's default.
 - The containers, the API port and the subnet (`172.29.1.0/24`) are this repository's own, so the network runs next to other EthBerry stands. Never `docker rm`; use `docker stop` / `docker start`.
 
 ## Docs
