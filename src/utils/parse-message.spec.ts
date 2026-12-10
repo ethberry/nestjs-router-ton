@@ -1,4 +1,5 @@
 import { Address, beginCell, Cell, toNano } from "@ton/core";
+import { describe, expect, it } from "vitest";
 
 import { TonEventType, TonOpcode } from "../ton-router.constants.js";
 import { externalMessage, internalMessage, transactionBoc } from "../fixtures/transactions.js";

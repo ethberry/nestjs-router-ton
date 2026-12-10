@@ -1,12 +1,12 @@
 // Which blocks and pages the reader asks TON Center for: cases the local one-shard network never makes (several shard
 // blocks between two masterchain blocks after a restart, a shard split and merge, a block with more transactions than a
 // page). The API is stubbed.
-import { jest } from "@jest/globals";
 import { Logger } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
 import { CronExpression } from "@nestjs/schedule";
 import { Address } from "@ton/core";
+import { describe, expect, it, vi } from "vitest";
 
 import { TON_API } from "./ton-router.constants.js";
 import { TonRouterModule } from "./ton-router.module.js";
@@ -72,7 +72,7 @@ async function readFrom11(chain: ReturnType<typeof fakeApi>): Promise<string[]> 
     .overrideProvider(TON_API)
     .useValue(chain.api)
     .compile();
-  jest.spyOn(module.get(Logger), "log").mockImplementation(() => undefined);
+  vi.spyOn(module.get(Logger), "log").mockImplementation(() => undefined);
   const service = module.get(TonRouterService);
   service.updateRegistry({ contractType: "WATCHED", contractAddress: [WATCHED.toString()] });
 

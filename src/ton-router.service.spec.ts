@@ -6,6 +6,7 @@ import type { TestingModule } from "@nestjs/testing";
 import { EventPattern, Payload } from "@nestjs/microservices";
 import { CronExpression } from "@nestjs/schedule";
 import { beginCell, toNano } from "@ton/core";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { BLOCK_EVENT, TonEventType } from "./ton-router.constants.js";
 import type { IBlockEvent, ILogEvent, ITonMessage } from "./interfaces/index.js";
