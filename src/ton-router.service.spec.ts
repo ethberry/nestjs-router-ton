@@ -92,7 +92,12 @@ async function startReader(fromSeqno: number, watch: Partial<Record<ContractType
   return { module, received: module.get(Received) };
 }
 
-describe("TonRouterService on the local network", function () {
+// Each test waits for its messages to travel over the local network: the network makes about a block a second, and a
+// test takes several hops (wallet, receiver, bounce, jetton wallets), measured at 10 to 16 seconds. The testing rule's
+// exception for tests on a real chain; every other spec keeps Vitest's default timeout.
+const CHAIN_TEST_TIMEOUT = 30000;
+
+describe("TonRouterService on the local network", { timeout: CHAIN_TEST_TIMEOUT }, function () {
   let module: TestingModule | undefined;
 
   afterEach(async function () {
