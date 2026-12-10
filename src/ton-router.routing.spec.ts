@@ -1,6 +1,5 @@
 // The read cycle and routing of TonRouterService on a fake chain: the API is stubbed with blocks built here, so each case
 // controls exactly which transactions are in which block.
-import { jest } from "@jest/globals";
 import { Controller, Injectable, Logger } from "@nestjs/common";
 import type { Type } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
@@ -8,6 +7,7 @@ import { Test } from "@nestjs/testing";
 import { EventPattern, Payload } from "@nestjs/microservices";
 import { CronExpression, SchedulerRegistry } from "@nestjs/schedule";
 import { Address, beginCell, toNano } from "@ton/core";
+import { describe, expect, it, vi } from "vitest";
 
 import { BLOCK_EVENT, TON_API, TonEventType } from "./ton-router.constants.js";
 import type { IBlockEvent, ILogEvent, ITonMessage } from "./interfaces/index.js";
@@ -39,12 +39,12 @@ type Params = Record<string, string | number>;
 // TON Center v2 of a chain whose last masterchain block is `head`; `blocks` holds the transactions per block
 // ("<workchain>:<seqno>"), `shardTop` the newest basechain block each masterchain block names
 function fakeChain(head: number, blocks: Record<string, ITonTransaction[]>, shardTop: Record<number, number> = {}) {
-  const transactions = jest.fn((params: Params) =>
+  const transactions = vi.fn((params: Params) =>
     Promise.resolve({ incomplete: false, transactions: blocks[`${params.workchain}:${params.seqno}`] ?? [] }),
   );
-  const masterchainInfo = jest.fn(() => Promise.resolve({ last: { workchain: -1, shard: SHARD, seqno: head } }));
+  const masterchainInfo = vi.fn(() => Promise.resolve({ last: { workchain: -1, shard: SHARD, seqno: head } }));
   // every jetton master answers get_wallet_address with JETTON_WALLET
-  const getMethod = jest.fn(() =>
+  const getMethod = vi.fn(() =>
     Promise.resolve({
       exit_code: 0,
       stack: [["cell", { bytes: beginCell().storeAddress(JETTON_WALLET).endCell().toBoc().toString("base64") }]],
@@ -187,8 +187,8 @@ async function reader(
     .useValue(chain.api)
     .compile();
   const logger = module.get(Logger);
-  jest.spyOn(logger, "log").mockImplementation(() => undefined);
-  const error = jest.spyOn(logger, "error").mockImplementation(() => undefined);
+  vi.spyOn(logger, "log").mockImplementation(() => undefined);
+  const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
   return { service: module.get(TonRouterService), received: module.get(Received), error, module };
 }
 
