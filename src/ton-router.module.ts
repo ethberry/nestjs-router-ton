@@ -1,15 +1,26 @@
 import { Logger, Module, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { ConfigModule } from "@nestjs/config";
 import { DiscoveryModule } from "@nestjs/core";
 import { ScheduleModule } from "@nestjs/schedule";
 
-import { tonApiProvider } from "./providers/api.js";
+import type { ITonRouterModuleOptions } from "./interfaces/index.js";
+import { createTonApi } from "./utils/ton-api.js";
+import type { TonApi } from "./utils/ton-api.js";
 import { TonRouterService } from "./ton-router.service.js";
-import { ConfigurableModuleClass } from "./ton-router.module-definition.js";
+import { TON_API } from "./ton-router.constants.js";
+import { ConfigurableModuleClass, MODULE_OPTIONS_TOKEN } from "./ton-router.module-definition.js";
+
+// The router's own API, on the URL of its options; not exported, so it never meets an app's TON_API
+const routerApiProvider = {
+  provide: TON_API,
+  inject: [MODULE_OPTIONS_TOKEN],
+  useFactory: ({ apiUrl, apiKey }: ITonRouterModuleOptions): TonApi => {
+    return createTonApi(apiUrl, apiKey);
+  },
+};
 
 @Module({
-  imports: [ConfigModule, DiscoveryModule, ScheduleModule.forRoot()],
-  providers: [tonApiProvider, Logger, TonRouterService],
+  imports: [DiscoveryModule, ScheduleModule.forRoot()],
+  providers: [routerApiProvider, Logger, TonRouterService],
   exports: [TonRouterService],
 })
 export class TonRouterModule extends ConfigurableModuleClass implements OnModuleInit, OnModuleDestroy {

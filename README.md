@@ -4,19 +4,22 @@ Reads TON one masterchain block at a time, with its shard blocks, and hands the 
 
 ## Peers
 
-`@nestjs/common`, `@nestjs/core`, `@nestjs/config`, `@nestjs/microservices`, `@nestjs/schedule`, `cron`, `@ton/core`, `rxjs`.
+`@nestjs/common`, `@nestjs/core`, `@nestjs/microservices`, `@nestjs/schedule`, `cron`, `@ton/core`, `rxjs`. `@nestjs/config` is an optional peer: only the `/providers` entry needs it.
 
 ## Exports
 
+`@ethberry/nestjs-router-ton` (no `@nestjs/config`):
+
 - `TonRouterModule` (`register` / `registerAsync` with `ITonRouterModuleOptions`), `TonRouterService`.
 - `TonRouterService`: `updateRegistry({ contractType, contractAddress })`, `getRegistry()`, `getLastProcessedSeqno()`, `getJettonWalletAddress(master, owner)`, `listen()` (one run; the cron calls it).
-- `TonEventType` (`Transfer`, `TransferNotification`, `Excesses`, `Bounce`, `Message`), `TonOpcode`, `BLOCK_EVENT`, `TON_API` (the API provider token), `parseMessage(boc)`.
+- `TonEventType` (`Transfer`, `TransferNotification`, `Excesses`, `Bounce`, `Message`), `TonOpcode`, `BLOCK_EVENT`, `TON_API` (the API token), `createTonApi(url, apiKey?)`, `parseMessage(boc)`.
 - Types: `ITonMessage`, `IBlockEvent`, `ILogEvent`, `IContractOptions`, `ITonTransaction`, `ITonRouterModuleOptions`, `TonApi`.
+
+`@ethberry/nestjs-router-ton/providers`: `tonApiProvider` (`TON_API`, the app's own API from `TON_API_URL`, required, and `TON_API_KEY`, if any, through `ConfigService`). The router does not use it.
 
 ## Configuration
 
-- `TON_API_URL`: TON Center HTTP API v2; `TON_API_KEY`: its key, if any.
-- Module options (`ITonRouterModuleOptions`): `fromSeqno` (the masterchain block to start from), `chunkSize` (masterchain blocks per run, default 20; also the most a failed run reads again), `cron`, `debug`. After a failed run the next cron ticks are skipped, doubling up to 15.
+- Module options (`ITonRouterModuleOptions`): `apiUrl` and `apiKey?` (TON Center HTTP API v2 the router reads and its key; its own API, not exported), `fromSeqno` (the masterchain block to start from), `chunkSize` (masterchain blocks per run, default 20; also the most a failed run reads again), `cron`, `debug`. After a failed run the next cron ticks are skipped, doubling up to 15.
 
 ## Example
 
@@ -25,8 +28,10 @@ Reads TON one masterchain block at a time, with its shard blocks, and hands the 
   imports: [
     TonRouterModule.registerAsync({
       imports: [ConfigModule, SettingsModule],
-      inject: [SettingsService],
-      useFactory: async (settings: SettingsService) => ({
+      inject: [ConfigService, SettingsService],
+      useFactory: async (config: ConfigService, settings: SettingsService) => ({
+        apiUrl: config.getOrThrow<string>("TON_API_URL"),
+        apiKey: config.get<string>("TON_API_KEY"),
         fromSeqno: Number(await settings.retrieveByKey("TON_SEQNO")) + 1,
         cron: CronExpression.EVERY_10_SECONDS,
         debug: false,
