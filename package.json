@@ -40,6 +40,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./providers": {
+      "types": "./dist/providers/api.d.ts",
+      "import": "./dist/providers/api.js",
+      "default": "./dist/providers/api.js"
     }
   },
   "keywords": [],
@@ -56,6 +61,11 @@
     "@ton/core": "^0.63.1",
     "cron": "^4.4.0",
     "rxjs": "^7.8.2"
+  },
+  "peerDependenciesMeta": {
+    "@nestjs/config": {
+      "optional": true
+    }
   },
   "private": false,
   "publishConfig": {

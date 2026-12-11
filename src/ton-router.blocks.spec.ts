@@ -2,7 +2,6 @@
 // blocks between two masterchain blocks after a restart, a shard split and merge, a block with more transactions than a
 // page). The API is stubbed.
 import { Logger } from "@nestjs/common";
-import { ConfigModule } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
 import { CronExpression } from "@nestjs/schedule";
 import { Address } from "@ton/core";
@@ -65,8 +64,13 @@ function fakeApi(
 async function readFrom11(chain: ReturnType<typeof fakeApi>): Promise<string[]> {
   const module = await Test.createTestingModule({
     imports: [
-      ConfigModule.forRoot({ ignoreEnvFile: true }),
-      TonRouterModule.register({ fromSeqno: 11, debug: false, cron: CronExpression.EVERY_HOUR }),
+      // the API is a fake chain (overrideProvider below): apiUrl is never asked
+      TonRouterModule.register({
+        apiUrl: "http://localhost:8182",
+        fromSeqno: 11,
+        debug: false,
+        cron: CronExpression.EVERY_HOUR,
+      }),
     ],
   })
     .overrideProvider(TON_API)

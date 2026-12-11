@@ -8,7 +8,7 @@ import { SchedulerRegistry } from "@nestjs/schedule";
 import { Address, beginCell, Cell } from "@ton/core";
 import { CronJob } from "cron";
 
-import type { TonApi } from "./providers/api.js";
+import type { TonApi } from "./utils/ton-api.js";
 import { parseMessage } from "./utils/parse-message.js";
 import { BLOCK_EVENT, TON_API } from "./ton-router.constants.js";
 import { MODULE_OPTIONS_TOKEN } from "./ton-router.module-definition.js";

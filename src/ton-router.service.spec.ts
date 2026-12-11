@@ -1,6 +1,5 @@
 // Against the local TON network of docker-compose.yml (TON_API_URL, default http://localhost:8182)
 import { Controller, Injectable } from "@nestjs/common";
-import { ConfigModule } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
 import type { TestingModule } from "@nestjs/testing";
 import { EventPattern, Payload } from "@nestjs/microservices";
@@ -77,10 +76,7 @@ class TestController {
 // A started reader from `fromSeqno`, watching the given addresses
 async function startReader(fromSeqno: number, watch: Partial<Record<ContractType, string[]>>) {
   const module = await Test.createTestingModule({
-    imports: [
-      ConfigModule.forRoot({ ignoreEnvFile: true, load: [() => ({ TON_API_URL: API_URL })] }),
-      TonRouterModule.register({ fromSeqno, debug: true, cron: CronExpression.EVERY_SECOND }),
-    ],
+    imports: [TonRouterModule.register({ apiUrl: API_URL, fromSeqno, debug: true, cron: CronExpression.EVERY_SECOND })],
     providers: [Received],
     controllers: [TestController],
   }).compile();

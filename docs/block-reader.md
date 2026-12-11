@@ -4,7 +4,7 @@
 
 ## Configuration
 
-- `TON_API_URL`, `TON_API_KEY` (env, through `ConfigService`): TON Center HTTP API v2 and its key. The `TON_API` provider (`TonApi`) sends GET requests with query params, and POST with a JSON body for `runGetMethod`; it returns `result` or throws the API's error.
+- `apiUrl`, `apiKey` (module options): TON Center HTTP API v2 and its key; the module builds its own `TON_API` from them (`createTonApi`, not exported) and needs no `@nestjs/config`. The `TON_API` (`TonApi`) sends GET requests with query params, and POST with a JSON body for `runGetMethod`; it returns `result` or throws the API's error.
 - Module options (`ITonRouterModuleOptions`, `TonRouterModule.register` / `registerAsync`):
   - `fromSeqno`: the first masterchain block to read; the app passes its saved cursor + 1.
   - `chunkSize`: masterchain blocks per run, default 20 (one to two minutes of chain). It is also the most a failed run reads again.

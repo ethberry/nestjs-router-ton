@@ -2,7 +2,6 @@
 // controls exactly which transactions are in which block.
 import { Controller, Injectable, Logger } from "@nestjs/common";
 import type { Type } from "@nestjs/common";
-import { ConfigModule } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
 import { EventPattern, Payload } from "@nestjs/microservices";
 import { CronExpression, SchedulerRegistry } from "@nestjs/schedule";
@@ -177,8 +176,14 @@ async function reader(
 ) {
   const module = await Test.createTestingModule({
     imports: [
-      ConfigModule.forRoot({ ignoreEnvFile: true }),
-      TonRouterModule.register({ fromSeqno, chunkSize, debug: false, cron: CronExpression.EVERY_HOUR }),
+      // the API is a fake chain (overrideProvider below): apiUrl is never asked
+      TonRouterModule.register({
+        apiUrl: "http://localhost:8182",
+        fromSeqno,
+        chunkSize,
+        debug: false,
+        cron: CronExpression.EVERY_HOUR,
+      }),
     ],
     providers: [Received, Failure],
     controllers,

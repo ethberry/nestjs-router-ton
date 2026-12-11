@@ -1,6 +1,9 @@
 import { CronExpression } from "@nestjs/schedule";
 
 export interface ITonRouterModuleOptions {
+  // TON Center HTTP API v2 the router reads, and its key, if any
+  apiUrl: string;
+  apiKey?: string;
   // the first masterchain block to read; the app keeps the last processed one (the block event) and passes the next
   fromSeqno: number;
   // masterchain blocks per run
