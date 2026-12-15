@@ -5,14 +5,14 @@
 ## Configuration
 
 - `apiUrl`, `apiKey` (module options): TON Center HTTP API v2 and its key; the module builds its own `TON_API` from them (`createTonApi`, not exported) and needs no `@nestjs/config`. The `TON_API` (`TonApi`) sends GET requests with query params, and POST with a JSON body for `runGetMethod`; it returns `result` or throws the API's error.
-- Module options (`ITonRouterModuleOptions`, `TonRouterModule.register` / `registerAsync`):
+- Module options (`ITonRouterModuleOptions`, `TonRouterModule.forRoot` / `forRootAsync`, once in the app; feature modules import `forFeature()`, see [module-setup.md](module-setup.md)):
   - `fromSeqno`: the first masterchain block to read; the app passes its saved cursor + 1.
   - `chunkSize`: masterchain blocks per run, default 20 (one to two minutes of chain). It is also the most a failed run reads again.
   - `cron`: how often a run starts. `debug` is accepted for parity with nestjs-router-eth.
 
 ## Cycle (`listen`)
 
-`init()` (from `TonRouterModule.onModuleInit`) registers a cron job (`tonListener_<id>` in `SchedulerRegistry`). A tick starts `listen()`.
+`init()` (from the router's core module, on its init) registers a cron job (`tonListener_<id>` in `SchedulerRegistry`). A tick starts `listen()`.
 
 - After a failed run (an API error) the next ticks are skipped, doubling: 1, 3, 7, up to 15 ticks, so after an API outage the reader tries again within 16 ticks. A tick that finds a run the app started itself still going does nothing and does not touch the count. A failing handler does not fail the run. Every failure is logged as an error with its count (`Run failed N time(s) in a row, next try in M tick(s): …`). A successful run resets the count.
 - `listen()` runs one range at a time: a call while a run is going (a cron tick, or the app calling it) returns at once.
@@ -37,7 +37,7 @@ An event can still come twice after a restart before the app saved the cursor (t
 
 ### Shutdown
 
-`destroy()` (from `TonRouterModule.onModuleDestroy`) stops and removes the cron job. A run in progress stops before its next handler and does not move the cursor.
+`destroy()` (from the router's core module, on its destroy) stops and removes the cron job. A run in progress stops before its next handler and does not move the cursor.
 
 ## Events (`parseMessage`)
 

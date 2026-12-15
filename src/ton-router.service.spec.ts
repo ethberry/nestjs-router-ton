@@ -76,7 +76,7 @@ class TestController {
 // A started reader from `fromSeqno`, watching the given addresses
 async function startReader(fromSeqno: number, watch: Partial<Record<ContractType, string[]>>) {
   const module = await Test.createTestingModule({
-    imports: [TonRouterModule.register({ apiUrl: API_URL, fromSeqno, debug: true, cron: CronExpression.EVERY_SECOND })],
+    imports: [TonRouterModule.forRoot({ apiUrl: API_URL, fromSeqno, debug: true, cron: CronExpression.EVERY_SECOND })],
     providers: [Received],
     controllers: [TestController],
   }).compile();

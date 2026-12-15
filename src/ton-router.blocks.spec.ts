@@ -65,7 +65,7 @@ async function readFrom11(chain: ReturnType<typeof fakeApi>): Promise<string[]> 
   const module = await Test.createTestingModule({
     imports: [
       // the API is a fake chain (overrideProvider below): apiUrl is never asked
-      TonRouterModule.register({
+      TonRouterModule.forRoot({
         apiUrl: "http://localhost:8182",
         fromSeqno: 11,
         debug: false,
