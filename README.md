@@ -10,7 +10,8 @@ Reads TON one masterchain block at a time, with its shard blocks, and hands the 
 
 `@ethberry/nestjs-router-ton` (no `@nestjs/config`):
 
-- `TonRouterModule` (`register` / `registerAsync` with `ITonRouterModuleOptions`), `TonRouterService`.
+- `TonRouterModule`: `forRoot` / `forRootAsync` (with `ITonRouterModuleOptions`) once, in the app's root module; `forFeature()` in each module that injects `TonRouterService`. The app has one router (API, service, block listener, registry), however many modules import `forFeature()`. No module of the package is global except the inner one that holds the options.
+- `TonRouterService`.
 - `TonRouterService`: `updateRegistry({ contractType, contractAddress })`, `getRegistry()`, `getLastProcessedSeqno()`, `getJettonWalletAddress(master, owner)`, `listen()` (one run; the cron calls it).
 - `TonEventType` (`Transfer`, `TransferNotification`, `Excesses`, `Bounce`, `Message`), `TonOpcode`, `BLOCK_EVENT`, `TON_API` (the API token), `createTonApi(url, apiKey?)`, `parseMessage(boc)`.
 - Types: `ITonMessage`, `IBlockEvent`, `ILogEvent`, `IContractOptions`, `ITonTransaction`, `ITonRouterModuleOptions`, `TonApi`.
@@ -24,9 +25,10 @@ Reads TON one masterchain block at a time, with its shard blocks, and hands the 
 ## Example
 
 ```ts
+// once, in the app's root module
 @Module({
   imports: [
-    TonRouterModule.registerAsync({
+    TonRouterModule.forRootAsync({
       imports: [ConfigModule, SettingsModule],
       inject: [ConfigService, SettingsService],
       useFactory: async (config: ConfigService, settings: SettingsService) => ({
@@ -37,7 +39,14 @@ Reads TON one masterchain block at a time, with its shard blocks, and hands the 
         debug: false,
       }),
     }),
+    PaymentModule,
   ],
+})
+export class AppModule {}
+
+// in each module that injects TonRouterService
+@Module({
+  imports: [TonRouterModule.forFeature(), SettingsModule],
   controllers: [PaymentController],
 })
 export class PaymentModule {}
